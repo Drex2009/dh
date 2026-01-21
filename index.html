@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RGH SUPERMIL | Elite Xbox 360 Patchs</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #10b981;
+            --bg-dark: #030303;
+            --card-bg: rgba(20, 20, 20, 0.8);
+        }
+
+        * { scroll-behavior: smooth; margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg-dark);
+            color: #f3f4f6;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        .orbitron { font-family: 'Orbitron', sans-serif; }
+
+        /* Estilização Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+
+        /* Canvas de Fundo Animado */
+        #bg-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            z-index: -1;
+            opacity: 0.4;
+        }
+
+        /* Glassmorphism Effects */
+        .glass {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .card-game {
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card-game:hover {
+            transform: translateY(-8px);
+            border-color: var(--primary);
+            box-shadow: 0 10px 30px rgba(16, 185, 129, 0.2);
+        }
+
+        /* Loader */
+        #loader-screen {
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 10000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .loader-bar {
+            width: 250px;
+            height: 2px;
+            background: #111;
+            margin-top: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .loader-progress {
+            position: absolute;
+            width: 50%;
+            height: 100%;
+            background: var(--primary);
+            box-shadow: 0 0 15px var(--primary);
+            animation: loading 1.5s infinite ease-in-out;
+        }
+
+        @keyframes loading {
+            0% { left: -50%; }
+            100% { left: 100%; }
+        }
+
+        /* Botões */
+        .btn-main {
+            background: var(--primary);
+            color: #000;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: 0.3s;
+            cursor: pointer;
+        }
+
+        .btn-main:hover {
+            box-shadow: 0 0 20px var(--primary);
+            filter: brightness(1.1);
+        }
+
+        input, select, textarea {
+            background: rgba(0, 0, 0, 0.6) !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            color: white !important;
+            padding: 1rem;
+            border-radius: 12px;
+            outline: none;
+        }
+
+        input:focus { border-color: var(--primary) !important; }
+
+        .hidden-section { display: none !important; }
+
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            transform: translateX(120%);
+            transition: 0.5s;
+        }
+        .toast.show { transform: translateX(0); }
+    </style>
+</head>
+<body>
+
+    <div id="toast-notif" class="toast glass p-4 rounded-2xl flex items-center gap-4 border-l-4 border-emerald-500 shadow-2xl">
+        <i class="fa fa-bell text-emerald-500"></i>
+        <span id="toast-text" class="text-sm font-bold"></span>
+    </div>
+
+    <div id="loader-screen">
+        <h1 class="orbitron text-4xl font-black text-emerald-500 tracking-tighter">RGH SUPERMIL</h1>
+        <div class="loader-bar"><div class="loader-progress"></div></div>
+    </div>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <section id="section-auth" class="min-h-screen flex items-center justify-center p-6 hidden-section">
+        <div class="glass p-12 max-w-md w-full rounded-[40px] text-center">
+            <div class="w-20 h-20 bg-emerald-500/10 rounded-full flex items-center justify-center border border-emerald-500/30 mx-auto mb-8">
+                <i class="fa fa-shield-alt text-4xl text-emerald-500"></i>
+            </div>
+            <h2 class="orbitron text-3xl mb-2">ACESSO ELITE</h2>
+            <p class="text-gray-500 text-sm mb-10 uppercase tracking-widest">Faça login para continuar</p>
+            <button onclick="handleLogin()" class="w-full py-4 bg-white text-black font-black rounded-2xl flex items-center justify-center gap-4 hover:scale-105 transition-all">
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-6">
+                ENTRAR COM GOOGLE
+            </button>
+        </div>
+    </section>
+
+    <section id="section-register" class="min-h-screen flex items-center justify-center p-6 hidden-section">
+        <div class="glass p-10 max-w-md w-full rounded-[40px]">
+            <h2 class="orbitron text-2xl mb-2 text-emerald-500">CADASTRO</h2>
+            <p class="text-gray-500 text-xs mb-8 uppercase tracking-widest">Precisamos de alguns dados</p>
+            <div class="space-y-4">
+                <input type="text" id="reg-nick" placeholder="Como quer ser chamado?" class="w-full">
+                <input type="text" id="reg-pix" placeholder="Nome Completo (PIX)" class="w-full">
+                <button onclick="completeRegistration()" class="w-full btn-main py-4 rounded-xl mt-4">FINALIZAR ACESSO</button>
+            </div>
+        </div>
+    </section>
+
+    <main id="section-main" class="min-h-screen hidden-section">
+        <nav class="sticky top-0 z-[100] glass px-8 py-4 border-b border-white/5 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-emerald-500 rounded-lg"><i class="fa fa-gamepad text-black"></i></div>
+                <span class="orbitron font-black text-xl">RGH<span class="text-emerald-500">SUPERMIL</span></span>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="text-right hidden sm:block">
+                    <p id="nav-user-name" class="text-xs font-black"></p>
+                    <p id="nav-user-email" class="text-[10px] text-gray-500 uppercase"></p>
+                </div>
+                <img id="nav-user-img" src="" class="w-10 h-10 rounded-full border-2 border-emerald-500/20">
+                <button onclick="handleLogout()" class="text-gray-600 hover:text-red-500 transition"><i class="fa fa-power-off"></i></button>
+            </div>
+        </nav>
+
+        <header class="container mx-auto px-8 pt-12">
+            <div class="glass rounded-[40px] p-12 border-emerald-500/10 flex flex-col md:flex-row items-center justify-between">
+                <div>
+                    <span class="bg-emerald-500/10 text-emerald-500 text-[10px] font-bold px-4 py-1 rounded-full uppercase">Servidor Ativo</span>
+                    <h2 class="orbitron text-4xl md:text-6xl font-black mt-4 mb-4 leading-tight">PREMIUM <br><span class="text-emerald-500">PATCHS RGH</span></h2>
+                    <p class="text-gray-400 max-w-sm mb-8">Os melhores jogos e patchs para o seu Xbox 360 estão aqui.</p>
+                </div>
+                <div class="hidden md:block opacity-20"><i class="fa fa-boxes text-9xl"></i></div>
+            </div>
+        </header>
+
+        <section class="container mx-auto px-8 mt-12 flex flex-col md:flex-row gap-6 justify-between items-center">
+            <div class="flex gap-4 overflow-x-auto pb-2 w-full md:w-auto">
+                <button onclick="setFilter('todos')" class="px-6 py-2 rounded-full bg-emerald-500 text-black font-bold text-xs uppercase">Todos</button>
+                <button onclick="setFilter('esporte')" class="px-6 py-2 rounded-full glass text-xs font-bold uppercase">Esportes</button>
+                <button onclick="setFilter('luta')" class="px-6 py-2 rounded-full glass text-xs font-bold uppercase">Luta</button>
+            </div>
+            <div class="relative w-full md:w-80">
+                <i class="fa fa-search absolute left-4 top-4 text-gray-600"></i>
+                <input type="text" id="site-search" placeholder="Buscar jogo..." class="w-full pl-12 py-3 text-sm rounded-full">
+            </div>
+        </section>
+
+        <section class="container mx-auto px-8 py-12">
+            <div id="site-games-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+                </div>
+        </section>
+
+        <footer class="py-12 border-t border-white/5 text-center">
+            <p class="text-gray-700 text-[10px] uppercase tracking-[0.5em]">Desenvolvido por RGH Supermil &copy; 2024</p>
+            <div class="mt-4 flex justify-center gap-6 text-gray-600">
+                <i class="fab fa-whatsapp hover:text-emerald-500 cursor-pointer"></i>
+                <i class="fab fa-instagram hover:text-emerald-500 cursor-pointer"></i>
+            </div>
+            <div ondblclick="triggerAdminLogin()" class="mt-8 text-[8px] text-gray-900 cursor-default select-none">ivo_master</div>
+        </footer>
+    </main>
+
+    <div id="admin-panel" class="fixed inset-0 bg-[#020202] z-[200] hidden flex flex-col">
+        <header class="p-6 glass border-b border-white/10 flex justify-between items-center">
+            <div class="flex items-center gap-3">
+                <div class="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></div>
+                <h1 class="orbitron font-bold text-emerald-500 tracking-widest text-sm">GERENCIAMENTO MESTRE</h1>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="adminTab('pedidos')" class="px-5 py-2 glass rounded-lg text-[10px] font-bold">PEDIDOS</button>
+                <button onclick="adminTab('jogos')" class="px-5 py-2 glass rounded-lg text-[10px] font-bold">JOGOS</button>
+                <button onclick="closeAdmin()" class="px-5 py-2 bg-red-950/30 text-red-500 border border-red-500/20 rounded-lg text-[10px] font-bold">FECHAR</button>
+            </div>
+        </header>
+
+        <div class="flex-1 overflow-y-auto p-8">
+            <div class="max-w-6xl mx-auto">
+                <div id="adm-tab-pedidos" class="adm-content">
+                    <h2 class="orbitron text-xl mb-8 border-l-4 border-emerald-500 pl-4">PEDIDOS PENDENTES</h2>
+                    <div id="adm-orders-list" class="grid gap-4"></div>
+                </div>
+
+                <div id="adm-tab-jogos" class="adm-content hidden-section">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-10">
+                        <div class="glass p-8 rounded-3xl h-fit">
+                            <h3 class="orbitron text-emerald-500 mb-6">NOVO PATCH</h3>
+                            <div class="space-y-4 flex flex-col">
+                                <input type="text" id="adm-n-title" placeholder="Título do Jogo">
+                                <input type="text" id="adm-n-price" placeholder="Preço (Ex: 10.00)">
+                                <input type="text" id="adm-n-img" placeholder="URL da Capa">
+                                <input type="text" id="adm-n-link" placeholder="Link de Download">
+                                <select id="adm-n-cat">
+                                    <option value="todos">Categoria</option>
+                                    <option value="esporte">Esporte</option>
+                                    <option value="luta">Luta</option>
+                                </select>
+                                <textarea id="adm-n-desc" placeholder="Descrição rápida..."></textarea>
+                                <button onclick="uploadNewGame()" class="btn-main py-4 rounded-xl mt-4">PUBLICAR AGORA</button>
+                            </div>
+                        </div>
+                        <div class="lg:col-span-2">
+                            <h3 class="orbitron mb-6">CATÁLOGO ATIVO</h3>
+                            <div id="adm-catalog-list" class="grid gap-4"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-adm-login" class="fixed inset-0 bg-black/95 z-[500] hidden flex items-center justify-center p-6">
+        <div class="glass p-10 max-w-sm w-full rounded-[40px] text-center">
+            <h2 class="orbitron text-xl mb-6 text-emerald-500">AUTENTICAÇÃO</h2>
+            <input type="password" id="adm-pass-field" placeholder="Chave de Acesso" class="w-full mb-6 text-center">
+            <button onclick="checkAdminPassword()" class="w-full btn-main py-4 rounded-xl">ENTRAR NO SISTEMA</button>
+            <button onclick="hideAdminModal()" class="mt-4 text-xs text-gray-500 uppercase font-bold">Voltar</button>
+        </div>
+    </div>
+
+    <script>
+        // CONFIGURAÇÃO FIREBASE
+        const firebaseConfig = {
+            apiKey: "AIzaSyC4Wl1S3ALEVtb3aZ61A2ZEPaDo24F_LMo",
+            authDomain: "kv-xbox-360.firebaseapp.com",
+            projectId: "kv-xbox-360",
+            storageBucket: "kv-xbox-360.firebasestorage.app",
+            messagingSenderId: "742398674190",
+            appId: "1:742398674190:web:62b64a9167d4f32844435f"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        let userData = null;
+        let activeFilter = 'todos';
+
+        // --- CORE: MONITORAMENTO DE ESTADO ---
+        auth.onAuthStateChanged(user => {
+            if(user) {
+                db.collection('users').doc(user.uid).onSnapshot(doc => {
+                    if(doc.exists) {
+                        userData = doc.data();
+                        userData.uid = user.uid;
+                        userData.photoURL = user.photoURL;
+                        userData.email = user.email;
+                        updateUI();
+                        showSection('section-main');
+                        syncGames(); // ATIVA SINCRONIZAÇÃO EM TEMPO REAL
+                        
+                        if(userData.showConfetti) {
+                            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                            db.collection('users').doc(user.uid).update({ showConfetti: false });
+                        }
+                    } else {
+                        showSection('section-register');
+                    }
+                    document.getElementById('loader-screen').style.display = 'none';
+                });
+            } else {
+                showSection('section-auth');
+                document.getElementById('loader-screen').style.display = 'none';
+            }
+        });
+
+        // --- SINCRONIZAÇÃO EM TEMPO REAL (SITE + ADMIN) ---
+        function syncGames() {
+            // O segredo está aqui: o onSnapshot ouve QUALQUER mudança no banco de dados "games"
+            db.collection('games').orderBy('createdAt', 'desc').onSnapshot(snap => {
+                const grid = document.getElementById('site-games-grid');
+                const adminList = document.getElementById('adm-catalog-list');
+                
+                grid.innerHTML = '';
+                adminList.innerHTML = '';
+
+                snap.forEach(doc => {
+                    const game = doc.data();
+                    const id = doc.id;
+                    const hasAccess = userData.purchases?.includes(id);
+
+                    // Renderiza no Site (para todos)
+                    if(activeFilter === 'todos' || game.cat === activeFilter) {
+                        grid.innerHTML += `
+                            <div class="card-game rounded-[30px] flex flex-col">
+                                <img src="${game.img}" class="w-full h-48 object-cover">
+                                <div class="p-6 flex-1 flex flex-col">
+                                    <h3 class="orbitron font-bold text-lg mb-1">${game.title}</h3>
+                                    <p class="text-emerald-500 font-black mb-4">R$ ${game.price}</p>
+                                    <div class="mt-auto">
+                                        ${hasAccess 
+                                            ? `<a href="${game.link}" target="_blank" class="block w-full text-center bg-blue-600 py-3 rounded-xl font-bold text-xs">DOWNLOAD</a>`
+                                            : `<button onclick="initPurchase('${id}','${game.title}','${game.price}')" class="w-full btn-main py-3 rounded-xl text-xs">ADQUIRIR AGORA</button>`
+                                        }
+                                    </div>
+                                </div>
+                            </div>`;
+                    }
+
+                    // Renderiza no Painel Admin (Lista de Edição)
+                    adminList.innerHTML += `
+                        <div class="glass p-4 rounded-2xl flex justify-between items-center border-white/5">
+                            <div class="flex items-center gap-4">
+                                <img src="${game.img}" class="w-12 h-12 rounded-lg object-cover">
+                                <div>
+                                    <p class="font-bold text-sm">${game.title}</p>
+                                    <p class="text-[10px] text-emerald-500">R$ ${game.price}</p>
+                                </div>
+                            </div>
+                            <button onclick="removeGame('${id}')" class="text-red-500 p-2 hover:bg-red-500/10 rounded-lg transition"><i class="fa fa-trash"></i></button>
+                        </div>`;
+                });
+            });
+        }
+
+        // --- AÇÃO DE PUBLICAR JOGO (O QUE VOCÊ PEDIU) ---
+        async function uploadNewGame() {
+            const gameData = {
+                title: document.getElementById('adm-n-title').value,
+                price: document.getElementById('adm-n-price').value,
+                img: document.getElementById('adm-n-img').value,
+                link: document.getElementById('adm-n-link').value,
+                cat: document.getElementById('adm-n-cat').value,
+                desc: document.getElementById('adm-n-desc').value,
+                createdAt: new Date()
+            };
+
+            if(!gameData.title || !gameData.price || !gameData.img) return sendToast("Preencha os campos básicos!");
+
+            try {
+                // Ao adicionar ao Firestore, o onSnapshot acima detecta e desenha na hora em todas as telas
+                await db.collection('games').add(gameData);
+                sendToast("PATCH PUBLICADO COM SUCESSO!");
+                resetGameForm();
+            } catch(e) { sendToast("Erro ao publicar game."); }
+        }
+
+        // --- SISTEMA DE COMPRAS ---
+        function initPurchase(id, title, price) {
+            const msg = `Olá Ivo! Quero comprar o Patch: *${title}*%0AValor: R$ ${price}%0A---%0A*DADOS DO CLIENTE:*%0AUser: ${userData.username}%0ANome PIX: ${userData.pixName}`;
+            
+            db.collection('pedidos').doc(userData.uid + id).set({
+                uId: userData.uid,
+                uName: userData.username,
+                gId: id,
+                gTitle: title,
+                status: 'pendente',
+                date: new Date()
+            });
+
+            window.open(`https://wa.me/5551998382881?text=${msg}`);
+            sendToast("Pedido registrado! Conclua no WhatsApp.");
+        }
+
+        // --- ABA DE PEDIDOS (ADMIN) ---
+        function loadAdmOrders() {
+            db.collection('pedidos').where('status', '==', 'pendente').onSnapshot(snap => {
+                const list = document.getElementById('adm-orders-list');
+                list.innerHTML = '';
+                snap.forEach(doc => {
+                    const order = doc.data();
+                    list.innerHTML += `
+                        <div class="glass p-6 rounded-3xl flex flex-col md:flex-row justify-between items-center border-l-4 border-emerald-500">
+                            <div>
+                                <p class="text-[10px] text-gray-500 uppercase font-bold mb-1">Cliente: ${order.uName}</p>
+                                <h4 class="orbitron text-lg">${order.gTitle}</h4>
+                            </div>
+                            <div class="flex gap-4 mt-4 md:mt-0">
+                                <button onclick="approveOrder('${doc.id}','${order.uId}','${order.gId}')" class="btn-main px-8 py-3 rounded-xl text-xs">LIBERAR AGORA</button>
+                                <button onclick="cancelOrder('${doc.id}')" class="text-red-500 text-xs font-bold px-4">Recusar</button>
+                            </div>
+                        </div>`;
+                });
+            });
+        }
+
+        async function approveOrder(oId, uId, gId) {
+            await db.collection('users').doc(uId).update({
+                purchases: firebase.firestore.FieldValue.arrayUnion(gId),
+                showConfetti: true
+            });
+            await db.collection('pedidos').doc(oId).delete();
+            sendToast("Patch liberado para o cliente!");
+        }
+
+        // --- UTILITÁRIOS ---
+        function handleLogin() { auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+        
+        async function completeRegistration() {
+            const nick = document.getElementById('reg-nick').value;
+            const pix = document.getElementById('reg-pix').value;
+            if(!nick || !pix) return sendToast("Preencha tudo!");
+            
+            await db.collection('users').doc(auth.currentUser.uid).set({
+                username: nick, pixName: pix, purchases: [], showConfetti: false
+            });
+        }
+
+        function updateUI() {
+            document.getElementById('nav-user-name').innerText = userData.username;
+            document.getElementById('nav-user-email').innerText = userData.email;
+            document.getElementById('nav-user-img').src = userData.photoURL;
+        }
+
+        function sendToast(txt) {
+            const t = document.getElementById('toast-notif');
+            document.getElementById('toast-text').innerText = txt;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 4000);
+        }
+
+        function showSection(id) {
+            document.querySelectorAll('section, main').forEach(s => s.classList.add('hidden-section'));
+            document.getElementById(id).classList.remove('hidden-section');
+        }
+
+        function triggerAdminLogin() { document.getElementById('modal-adm-login').classList.remove('hidden'); }
+        function hideAdminModal() { document.getElementById('modal-adm-login').classList.add('hidden'); }
+        
+        function checkAdminPassword() {
+            if(document.getElementById('adm-pass-field').value === "SUPERMILRGH") {
+                hideAdminModal();
+                document.getElementById('admin-panel').classList.remove('hidden');
+                loadAdmOrders();
+            } else { sendToast("Senha mestre incorreta!"); }
+        }
+
+        function closeAdmin() { document.getElementById('admin-panel').classList.add('hidden'); }
+        function adminTab(tab) {
+            document.querySelectorAll('.adm-content').forEach(c => c.classList.add('hidden-section'));
+            document.getElementById('adm-tab-'+tab).classList.remove('hidden-section');
+        }
+
+        function setFilter(f) { activeFilter = f; syncGames(); }
+        function handleLogout() { auth.signOut(); location.reload(); }
+        function removeGame(id) { if(confirm("Deletar patch?")) db.collection('games').doc(id).delete(); }
+        function cancelOrder(id) { if(confirm("Recusar pedido?")) db.collection('pedidos').doc(id).delete(); }
+        function resetGameForm() { document.querySelectorAll('#adm-tab-jogos input, #adm-tab-jogos textarea').forEach(i => i.value = ''); }
+
+        // --- BACKGROUND ANIMATION ---
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let particles = [];
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 1.5;
+                this.speed = Math.random() * 0.5 + 0.1;
+            }
+            draw() {
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.5)';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            update() {
+                this.y += this.speed;
+                if(this.y > canvas.height) this.y = 0;
+            }
+        }
+        for(let i=0; i<100; i++) particles.push(new Particle());
+        function animate() {
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+        animate();
+    </script>
+</body>
+</html>
